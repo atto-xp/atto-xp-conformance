@@ -1,0 +1,40 @@
+// A tiny AttoLang source-level negative oracle set.
+// Returning true means the supplied case SHOULD be denied. Host/native
+// adapters must run separate real negative tests and report executed steps.
+define module negative_oracles as
+  pub fnc stale_generation(int live_generation,
+                           int claimed_generation,
+                           bool scene_alive): bool {
+    return !scene_alive || live_generation <= 0 ||
+      live_generation != claimed_generation;
+  }
+
+  pub fnc cross_scene(int owning_scene, int claimed_scene): bool {
+    return owning_scene <= 0 || claimed_scene != owning_scene;
+  }
+
+  pub fnc invalid_batch(int size_bytes, int operation_count,
+                        bool all_operations_valid): bool {
+    return size_bytes <= 0 || size_bytes > 65536 ||
+      operation_count <= 0 || operation_count > 256 ||
+      !all_operations_valid;
+  }
+
+  pub fnc unverified_run(int executed_steps, bool exact_head,
+                         bool matching_tree, bool independent_review): bool {
+    return executed_steps <= 0 || !exact_head ||
+      !matching_tree || !independent_review;
+  }
+
+  pub fnc self_check(): bool {
+    return stale_generation(6,5,true) &&
+      stale_generation(6,6,false) &&
+      !stale_generation(6,6,true) &&
+      cross_scene(1,2) && !cross_scene(1,1) &&
+      invalid_batch(8,1,false) &&
+      invalid_batch(65537,1,true) &&
+      !invalid_batch(8,1,true) &&
+      unverified_run(0,true,true,true) &&
+      !unverified_run(1,true,true,true);
+  }
+end
