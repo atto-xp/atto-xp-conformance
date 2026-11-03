@@ -1,0 +1,14 @@
+name: AttoXP conformance source-free receipt host tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  receipt-host-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run non-promoting receipt model negatives
+        run: node --test tests/*.test.mjs
