@@ -76,3 +76,13 @@ test('hostile trap objects cannot crash the verifier',()=>{
   const r=new Proxy(valid(),{getPrototypeOf(){throw Error('trap');}});
   assert.equal(assessReceipt(r).classification,'INVALID');
 });
+
+test('receipt result/stage accessors never execute during schema selection',()=>{
+  for(const key of ['result','stage']) {
+    const r=valid();let invoked=0;
+    Object.defineProperty(r,key,{enumerable:true,
+      get(){invoked++;return key==='result'?'PASS':'reference-model';}});
+    assert.equal(assessReceipt(r).classification,'INVALID');
+    assert.equal(invoked,0);
+  }
+});
