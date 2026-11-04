@@ -8,7 +8,9 @@ function valid(stage='reference-model') {
     schema:'attolang.atto-xp.receipt/1',target:'ios-arm64',adapter:'uikit',stage,result:'PASS',
     source:{repo:'atto-xp/atto-xp-ios',head:h40,tree:h40,fixtureSha256:h64},
     execution:{runId:10,jobId:20,attempt:1,steps:['checkout','run'],conclusion:'success'},
-    artifact:{sha256:h64,kind:'host-reference'},
+    artifact:{sha256:h64,kind:[
+      'host-reference','native-library','guest-executable',
+      'simulator-session','physical-device-session'][n]},
     claims:{abiLinked:n>=1,guestCompiled:n>=2,guestExecuted:n>=2,
       targetExecuted:n>=3,hardwareExecuted:n>=4,negativeTestsPassed:true}
   };
@@ -98,4 +100,12 @@ test('accessor or sparse step arrays never execute untrusted getters',()=>{
   assert.equal(assessReceipt(sparse).classification,'INVALID');
   const extra=valid();extra.execution.steps.extra='x';
   assert.equal(assessReceipt(extra).classification,'INVALID');
+});
+
+test('higher stages cannot disguise host reference bytes as guest/device artifact',()=>{
+  invalid(r=>r.artifact.kind='host-reference','abi-link');
+  invalid(r=>r.artifact.kind='host-reference','atto-guest');
+  invalid(r=>r.artifact.kind='host-reference','simulator');
+  invalid(r=>r.artifact.kind='simulator-session','physical-device');
+  invalid(r=>r.artifact.kind='native-library','physical-device');
 });
