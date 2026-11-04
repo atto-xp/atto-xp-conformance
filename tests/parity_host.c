@@ -20,7 +20,7 @@ int main(void) {
   static host h;
   axp_app *a = host_open(&h, axp_guest_linked());
   assert(axp_app_start(a) == AXP_UI_OK);
-  const axp_smoke_driver driver = {&h, drive_press, drive_read};
+  const axp_smoke_driver driver = {&h, drive_press, drive_read, NULL};
   axp_smoke smoke;
   axp_smoke_begin(&smoke, axp_smoke_linked());
   axp_smoke_status status;
