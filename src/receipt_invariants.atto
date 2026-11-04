@@ -1,0 +1,14 @@
+// AttoLang reference predicates; real CI provenance cannot be self-attested.
+define module receipt_invariants as
+  pub fnc may_review(int executed_steps, bool matches_head,
+                     bool matches_tree, bool negative_cases_executed): bool {
+    return executed_steps > 0 && matches_head &&
+      matches_tree && negative_cases_executed;
+  }
+  pub fnc self_check(): bool {
+    return may_review(5,true,true,true) &&
+      !may_review(0,true,true,true) &&
+      !may_review(5,false,true,true) &&
+      !may_review(5,true,true,false);
+  }
+end

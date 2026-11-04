@@ -86,3 +86,16 @@ test('receipt result/stage accessors never execute during schema selection',()=>
     assert.equal(invoked,0);
   }
 });
+
+test('accessor or sparse step arrays never execute untrusted getters',()=>{
+  const r=valid();let invoked=0;
+  Object.defineProperty(r.execution.steps,0,{
+    enumerable:true, configurable:true, get(){invoked++;return 'checkout';}
+  });
+  assert.equal(assessReceipt(r).classification,'INVALID');
+  assert.equal(invoked,0);
+  const sparse=valid();delete sparse.execution.steps[0];
+  assert.equal(assessReceipt(sparse).classification,'INVALID');
+  const extra=valid();extra.execution.steps.extra='x';
+  assert.equal(assessReceipt(extra).classification,'INVALID');
+});
