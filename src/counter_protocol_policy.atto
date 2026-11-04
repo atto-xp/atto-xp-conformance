@@ -1,0 +1,18 @@
+// AttoXP typed source reference for five-byte native counter commands.
+define module counter_protocol_policy as
+  pub fnc valid_opcode(int op, int operand): bool {
+    return op == 1 || op == 2 || (op == 3 && operand == 0);
+  }
+  pub fnc valid_batch(int bytes, int ops): bool {
+    return ops >= 1 && ops <= 256 && bytes == ops * 5;
+  }
+  pub fnc valid_counter(int next): bool {
+    return next >= -1000000 && next <= 1000000;
+  }
+  pub fnc self_check(): bool {
+    return valid_opcode(1,40) && valid_opcode(3,0) &&
+      !valid_opcode(3,1) && valid_batch(10,2) &&
+      !valid_batch(11,2) &&
+      valid_counter(42) && !valid_counter(1000001);
+  }
+end

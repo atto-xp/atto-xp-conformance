@@ -1,0 +1,157 @@
+{
+  "schema": "attolang.atto-xp.negatives/1",
+  "status": "NOT_EXECUTED",
+  "mustNotPromote": true,
+  "cases": [
+    {
+      "id": "N001",
+      "category": "handle",
+      "attack": "stale-generation",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N002",
+      "category": "handle",
+      "attack": "slot-reuse-aba",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N003",
+      "category": "handle",
+      "attack": "cross-scene",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N004",
+      "category": "handle",
+      "attack": "cross-actor-owner",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N005",
+      "category": "handle",
+      "attack": "scene-dispose-race",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N006",
+      "category": "ui",
+      "attack": "wrong-ui-thread",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N007",
+      "category": "ui",
+      "attack": "callback-reentrancy",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N008",
+      "category": "ui",
+      "attack": "transaction-partial-commit",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N009",
+      "category": "ui",
+      "attack": "duplicate-node",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N010",
+      "category": "ui",
+      "attack": "cyclic-ancestry",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N011",
+      "category": "ui",
+      "attack": "stale-revision",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N012",
+      "category": "ui",
+      "attack": "oversized-batch",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N013",
+      "category": "ui",
+      "attack": "event-queue-overflow",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N014",
+      "category": "capability",
+      "attack": "actor-grant-missing",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N015",
+      "category": "capability",
+      "attack": "os-permission-revoked",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N016",
+      "category": "capability",
+      "attack": "entitlement-denied",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N017",
+      "category": "ffi",
+      "attack": "jni-local-ref-escape",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N018",
+      "category": "ffi",
+      "attack": "swift-double-release",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N019",
+      "category": "ffi",
+      "attack": "raw-pointer-channel",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N020",
+      "category": "receipt",
+      "attack": "duplicate-json-keys",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N021",
+      "category": "receipt",
+      "attack": "zero-step-pass",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N022",
+      "category": "receipt",
+      "attack": "wrong-adapter",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N023",
+      "category": "receipt",
+      "attack": "guest-stage-forged",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N024",
+      "category": "receipt",
+      "attack": "simulator-as-device",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "N025",
+      "category": "release",
+      "attack": "ios-downloaded-feature-code",
+      "status": "NOT_EXECUTED"
+    }
+  ]
+}

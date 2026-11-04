@@ -1,0 +1,27 @@
+// Stage authorization oracle, not cryptographic source/run attestation.
+define module stage_policy as
+  // Stages: 0 host, 1 ABI link, 2 guest, 3 simulator, 4 device.
+  pub fnc structurally_admissible(int stage, int step_count,
+                                   bool exact_head, bool fixture_pinned,
+                                   bool abi_linked, bool guest_ran,
+                                   bool target_ran, bool physical_ran): bool {
+    if stage < 0 || stage > 4 || step_count <= 0 ||
+      !exact_head || !fixture_pinned; then return false; fi
+    if stage >= 1 && !abi_linked; then return false; fi
+    if stage >= 2 && !guest_ran; then return false; fi
+    if stage >= 3 && !target_ran; then return false; fi
+    if stage >= 4 && !physical_ran; then return false; fi
+    if stage < 1 && abi_linked; then return false; fi
+    if stage < 2 && guest_ran; then return false; fi
+    if stage < 3 && target_ran; then return false; fi
+    if stage < 4 && physical_ran; then return false; fi
+    return true;
+  }
+  pub fnc self_check(): bool {
+    return structurally_admissible(0,2,true,true,false,false,false,false) &&
+      !structurally_admissible(2,0,true,true,true,true,false,false) &&
+      structurally_admissible(2,8,true,true,true,true,false,false) &&
+      !structurally_admissible(3,8,true,true,true,true,false,true) &&
+      !structurally_admissible(4,8,true,true,true,true,true,false);
+  }
+end
