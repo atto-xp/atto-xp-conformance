@@ -1,0 +1,113 @@
+{
+  "schema": "attolang.attoxp.counter-wire/1",
+  "widthBytes": 5,
+  "maxOperations": 256,
+  "counterMin": -1000000,
+  "counterMax": 1000000,
+  "cases": [
+    {
+      "id": "add-40-then-2",
+      "ops": [
+        [
+          1,
+          40
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "expected": 42
+    },
+    {
+      "id": "set-and-add",
+      "ops": [
+        [
+          2,
+          60
+        ],
+        [
+          1,
+          -18
+        ]
+      ],
+      "expected": 42
+    },
+    {
+      "id": "reset-and-add",
+      "ops": [
+        [
+          2,
+          13
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          1,
+          42
+        ]
+      ],
+      "expected": 42
+    },
+    {
+      "id": "negative-final-op",
+      "ops": [
+        [
+          1,
+          40
+        ],
+        [
+          99,
+          0
+        ]
+      ],
+      "error": "invalid opcode"
+    },
+    {
+      "id": "reset-nonzero",
+      "ops": [
+        [
+          3,
+          5
+        ]
+      ],
+      "error": "invalid opcode"
+    },
+    {
+      "id": "counter-overflow",
+      "ops": [
+        [
+          1,
+          1000001
+        ]
+      ],
+      "error": "counter quota"
+    },
+    {
+      "id": "negative-underflow",
+      "ops": [
+        [
+          1,
+          -1000001
+        ]
+      ],
+      "error": "counter quota"
+    },
+    {
+      "id": "overflow-after-prefix",
+      "ops": [
+        [
+          1,
+          42
+        ],
+        [
+          1,
+          1000000
+        ]
+      ],
+      "error": "counter quota"
+    }
+  ]
+}
