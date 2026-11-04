@@ -1,0 +1,31 @@
+name: AttoXP parity and negatives
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2, fixed upstream commit
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify exact source head
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - name: Vendored sources match SHA256SUMS
+        run: cd vendor/attoxp && sha256sum -c SHA256SUMS
+      - name: Guest parity against pinned traces, and all negative cases
+        run: make test
+      - name: Native negatives under ASan and UBSan
+        run: make asan
+      - name: Native negatives under TSan
+        run: make tsan
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2, fixed upstream commit
+        with:
+          name: negative-results
+          path: .build/negative-results.json

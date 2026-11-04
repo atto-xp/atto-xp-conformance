@@ -1,0 +1,10 @@
+{
+  "schema": "attolang.atto-xp.negative-dispositions/1",
+  "notRunHere": {
+    "N014": {"disposition": "NOT_APPLICABLE", "reason": "ABI v1 has no capability-bearing operation, so there is no actor grant to omit. Must be executed when the first such operation is added."},
+    "N015": {"disposition": "NOT_APPLICABLE", "reason": "ABI v1 requests no OS permission. Must be executed when the first permission-gated operation is added."},
+    "N016": {"disposition": "NOT_APPLICABLE", "reason": "ABI v1 needs no entitlement. Must be executed when the first entitlement-gated operation is added."},
+    "N017": {"disposition": "NOT_EXECUTED", "reason": "Needs a real JVM/ART with CheckJNI. The bridge frees its local refs by inspection only."},
+    "N018": {"disposition": "NOT_EXECUTED", "reason": "Needs a Swift runtime harness. The adapter holds no manually retained C objects by inspection only."}
+  }
+}
