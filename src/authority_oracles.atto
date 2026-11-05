@@ -1,0 +1,24 @@
+// AttoLang pure policy reference, NOT compiler-produced or native host evidence.
+// A native operation must revalidate ownership, incarnation and threading at
+// the point of use. Issuance of a handle is not authorization to mutate later.
+define module authority_oracles as
+  pub fnc mutation_denied(int live_generation, int claimed_generation,
+                          int owning_scene, int active_scene,
+                          bool scene_alive, bool on_ui_thread,
+                          bool callback_active, bool capability_granted): bool {
+    return !scene_alive || live_generation <= 0 ||
+      claimed_generation != live_generation ||
+      owning_scene <= 0 || active_scene != owning_scene ||
+      !on_ui_thread || callback_active || !capability_granted;
+  }
+
+  pub fnc self_check(): bool {
+    return !mutation_denied(2,2,1,1,true,true,false,true) &&
+      mutation_denied(2,1,1,1,true,true,false,true) &&
+      mutation_denied(2,2,1,2,true,true,false,true) &&
+      mutation_denied(2,2,1,1,false,true,false,true) &&
+      mutation_denied(2,2,1,1,true,false,false,true) &&
+      mutation_denied(2,2,1,1,true,true,true,true) &&
+      mutation_denied(2,2,1,1,true,true,false,false);
+  }
+end
