@@ -52,3 +52,16 @@ test('unexecuted and upgraded stage claims cannot be laundered by observations',
   receipt.execution.steps=[];
   assert.equal(checkObservedEvidence(receipt,observed).classification,'NOT_PROMOTED');
 });
+
+test('hostile getters and trap objects cannot execute during observation comparison',()=>{
+  const {receipt,observed}=fixture();
+  let invoked=0;
+  Object.defineProperty(observed.steps,0,{
+    configurable:true, enumerable:true,
+    get(){invoked++; return 'checkout';}
+  });
+  assert.equal(checkObservedEvidence(receipt,observed).classification,'INVALID');
+  assert.equal(invoked,0);
+  const trapped=new Proxy(fixture().observed,{getPrototypeOf(){throw new Error('trap');}});
+  assert.equal(checkObservedEvidence(receipt,trapped).classification,'INVALID');
+});
