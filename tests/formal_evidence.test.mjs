@@ -65,3 +65,34 @@ test('hostile getters and trap objects cannot execute during observation compari
   const trapped=new Proxy(fixture().observed,{getPrototypeOf(){throw new Error('trap');}});
   assert.equal(checkObservedEvidence(receipt,trapped).classification,'INVALID');
 });
+
+
+test('observation root field accessors are rejected without execution',()=>{
+  const {receipt,observed}=fixture();
+  let called=0;
+  Object.defineProperty(observed,'head',{enumerable:true,configurable:true,
+    get(){called++;return head;}});
+  assert.equal(checkObservedEvidence(receipt,observed).classification,'INVALID');
+  assert.equal(called,0);
+});
+
+test('proxy observation hooks cannot participate in the evidence comparison',()=>{
+  const {receipt,observed}=fixture();
+  let traps=0;
+  const hostile=new Proxy(observed,{
+    get(){traps++;return head;},
+    getOwnPropertyDescriptor(){traps++;throw Error('trap');},
+    getPrototypeOf(){traps++;throw Error('trap');}
+  });
+  assert.equal(checkObservedEvidence(receipt,hostile).classification,'INVALID');
+  assert.equal(traps,0);
+});
+
+test('duplicate steps and non-enumerable identity fields are rejected',()=>{
+  const {receipt,observed}=fixture();
+  observed.steps=['checkout','checkout'];
+  assert.equal(checkObservedEvidence(receipt,observed).classification,'INVALID');
+  const again=fixture();
+  Object.defineProperty(again.observed,'head',{value:head,enumerable:false});
+  assert.equal(checkObservedEvidence(again.receipt,again.observed).classification,'INVALID');
+});
