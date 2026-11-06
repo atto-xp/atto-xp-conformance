@@ -59,8 +59,10 @@ class VendorClosureTests(unittest.TestCase):
         old = f.read_text()
         f.write_text(old + old.splitlines()[0] + "\n")
         self.assertDenied("duplicate pinned source")
-        f.write_text(old.replace("ff97ecd8ee9fb98097b28fc6ea2833dab6e607b9",
-                                 "x" * 40))
+        first = old.splitlines()[0]
+        name, pinned = first.split(" ")
+        self.assertEqual(len(pinned), 40)
+        f.write_text(old.replace(first, name + " " + "x" * 40, 1))
         self.assertDenied("malformed or duplicate")
 
     def test_manifest_missing_entry_denied(self):
