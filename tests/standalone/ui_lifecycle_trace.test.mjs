@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {assessNativeUiLifecycleTrace} from '../lib/ui_lifecycle_trace.mjs';
+import {fileURLToPath} from 'node:url';
+import {assessNativeUiLifecycleTrace} from '../../lib/ui_lifecycle_trace.mjs';
 
-const native=execFileSync(new URL('../.build/ui_lifecycle_trace',import.meta.url),
+const native=execFileSync(fileURLToPath(new URL('../../.build/ui_lifecycle_trace',import.meta.url)),
   {encoding:'utf8',timeout:20000});
 const good=()=>assessNativeUiLifecycleTrace(native);
 test('real vendored native app produces two identical 0→2→close replay traces',()=>{

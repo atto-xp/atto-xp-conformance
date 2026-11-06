@@ -40,7 +40,7 @@ jobs:
           UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
             .build/ui_lifecycle_trace | tee .build/ui-lifecycle-trace.log
           grep -Fx 'OFFICIAL_ATTO_COMPILER=NOT_EXECUTED' .build/ui-lifecycle-trace.log
-          node --test tests/ui_lifecycle_trace.test.mjs
+          node --test tests/standalone/ui_lifecycle_trace.test.mjs
           echo 'HOST_NATIVE_LIFECYCLE_REPLAY=PASS'
       - name: Kill actual vendored C mutation re-admitting clicks after close
         shell: bash
