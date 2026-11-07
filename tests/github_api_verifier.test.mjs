@@ -152,3 +152,25 @@ test('guest compiler identity must match independently supplied provenance',asyn
   f.receipt.compiler={backend:'llvm',sourceCommit:head,binarySha256:digest};
   assert.equal((await verify(f)).classification,'REVIEW_REQUIRED');
 });
+
+
+test('receipt proxies are rejected before get/getPrototypeOf traps execute',async()=>{
+  for(const key of ['root','source','execution','artifact','claims','steps']){
+    const f=fixture();
+    let traps=0;
+    const trap={
+      get(){traps++;throw Error('proxy get must not run');},
+      getPrototypeOf(){traps++;throw Error('proxy prototype must not run');},
+      ownKeys(){traps++;throw Error('proxy keys must not run');}
+    };
+    if(key==='root') f.receipt=new Proxy(f.receipt,trap);
+    else if(key==='steps') f.receipt.execution.steps=new Proxy(
+      f.receipt.execution.steps,trap);
+    else f.receipt[key]=new Proxy(f.receipt[key],trap);
+    const result=await verify(f);
+    assert.equal(result.classification,'INVALID',key);
+    assert.match(result.reason,/Proxy-backed/);
+    assert.equal(traps,0,'untrusted proxy traps executed: '+key);
+    assert.equal(f.calls.length,0,'API was called on proxy input: '+key);
+  }
+});
