@@ -114,3 +114,41 @@ test('provenance /1 downgrade denied; /2 cannot be auto promoted',async()=>{
   f.provenance.extra='forged';
   assert.equal((await verify(f)).classification,'NOT_PROMOTED');
 });
+
+test('zero-runner jobs are classified as admission failures, not executed test failures',async()=>{
+  for(const mutate of [
+    f=>{f.jobs.jobs[0].runner_id=0;f.jobs.jobs[0].steps=[];},
+    f=>{f.jobs.jobs[0].runner_id=null;},
+    f=>{f.jobs.jobs[0].steps=null;},
+    f=>{f.jobs.jobs[0].steps=[];}
+  ]){
+    const f=fixture();
+    mutate(f);
+    const result=await verify(f);
+    assert.equal(result.classification,'INVALID');
+    assert.match(result.reason,/RUNNER_ADMISSION_FAILED/);
+  }
+});
+test('guest compiler identity must match independently supplied provenance',async()=>{
+  for(const mutate of [
+    f=>{f.provenance.compilerSourceCommit='d'.repeat(40);},
+    f=>{f.provenance.compilerBinarySha256='e'.repeat(64);}
+  ]){
+    const f=fixture();
+    f.receipt.stage='atto-guest';
+    f.receipt.artifact.kind='guest-executable';
+    Object.assign(f.receipt.claims,{abiLinked:true,guestCompiled:true,guestExecuted:true});
+    f.receipt.compiler={backend:'llvm',sourceCommit:head,binarySha256:digest};
+    mutate(f);
+    const result=await verify(f);
+    assert.equal(result.classification,'NOT_PROMOTED');
+    assert.match(result.reason,/compiler identity disagrees/);
+    assert.equal(f.calls.length,0,'must reject before GitHub API access');
+  }
+  const f=fixture();
+  f.receipt.stage='atto-guest';
+  f.receipt.artifact.kind='guest-executable';
+  Object.assign(f.receipt.claims,{abiLinked:true,guestCompiled:true,guestExecuted:true});
+  f.receipt.compiler={backend:'llvm',sourceCommit:head,binarySha256:digest};
+  assert.equal((await verify(f)).classification,'REVIEW_REQUIRED');
+});
