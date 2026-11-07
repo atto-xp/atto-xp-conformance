@@ -155,7 +155,8 @@ test('guest compiler identity must match independently supplied provenance',asyn
 
 
 test('receipt proxies are rejected before get/getPrototypeOf traps execute',async()=>{
-  for(const key of ['root','source','execution','artifact','claims','steps']){
+  for(const key of ['root','source','execution','artifact','claims','steps',
+                     'source-head','nested-claim']){
     const f=fixture();
     let traps=0;
     const trap={
@@ -166,6 +167,8 @@ test('receipt proxies are rejected before get/getPrototypeOf traps execute',asyn
     if(key==='root') f.receipt=new Proxy(f.receipt,trap);
     else if(key==='steps') f.receipt.execution.steps=new Proxy(
       f.receipt.execution.steps,trap);
+    else if(key==='source-head') f.receipt.source.head=new Proxy({},trap);
+    else if(key==='nested-claim') f.receipt.claims.abiLinked=new Proxy({},trap);
     else f.receipt[key]=new Proxy(f.receipt[key],trap);
     const result=await verify(f);
     assert.equal(result.classification,'INVALID',key);
@@ -173,4 +176,17 @@ test('receipt proxies are rejected before get/getPrototypeOf traps execute',asyn
     assert.equal(traps,0,'untrusted proxy traps executed: '+key);
     assert.equal(f.calls.length,0,'API was called on proxy input: '+key);
   }
+});
+
+test('self-referential or oversized receipt graphs are rejected without API access',async()=>{
+  const cyclic=fixture();
+  cyclic.receipt.source.head=cyclic.receipt;
+  assert.equal((await verify(cyclic)).classification,'INVALID');
+  assert.equal(cyclic.calls.length,0);
+  const excessive=fixture();
+  const extra={};
+  for(let i=0;i<150;i++) extra['p'+i]=i;
+  excessive.receipt.source.head=extra;
+  assert.equal((await verify(excessive)).classification,'INVALID');
+  assert.equal(excessive.calls.length,0);
 });
