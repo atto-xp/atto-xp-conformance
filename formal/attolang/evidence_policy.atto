@@ -1,0 +1,15 @@
+// Supplemental pure reference policy; not itself native or compiler execution.
+define module evidence_policy as
+  pub fnc may_promote(bool compiled_guest, int executed_steps,
+                      bool exact_head, bool independent_review): bool {
+    return compiled_guest && executed_steps > 0 &&
+      exact_head && independent_review;
+  }
+  pub fnc self_check(): bool {
+    return may_promote(true,1,true,true) &&
+      !may_promote(false,1,true,true) &&
+      !may_promote(true,0,true,true) &&
+      !may_promote(true,1,false,true) &&
+      !may_promote(true,1,true,false);
+  }
+end
