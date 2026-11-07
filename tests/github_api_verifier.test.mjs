@@ -21,7 +21,8 @@ function fixture(){
   const commit={sha:head,tree:{sha:tree}};
   const jobs={total_count:1,jobs:[{
     id:202,run_id:101,run_attempt:1,head_sha:head,status:'completed',
-    conclusion:'success',steps:[
+    conclusion:'success',runner_id:1000000792,
+    runner_name:'GitHub Actions 1000000792',steps:[
       {number:1,name:'checkout',status:'completed',conclusion:'success'},
       {number:2,name:'execute',status:'completed',conclusion:'success'}
     ]
@@ -65,6 +66,19 @@ test('mismatched run identity and job execution always fail closed',async()=>{
     f=>{f.jobs.total_count=0;f.jobs.jobs=[];},
     f=>{f.jobs.jobs[0].head_sha='f'.repeat(40);},
     f=>{f.jobs.jobs[0].conclusion='failure';},
+    // Positive-looking steps without a real runner must never count as proof.
+    f=>{f.jobs.jobs[0].runner_id=0;},
+    f=>{f.jobs.jobs[0].runner_id=null;},
+    f=>{delete f.jobs.jobs[0].runner_id;},
+    f=>{f.jobs.jobs[0].runner_id=-1;},
+    f=>{f.jobs.jobs[0].runner_id=1.5;},
+    f=>{f.jobs.jobs[0].runner_id='1000000792';},
+    f=>{f.jobs.jobs[0].runner_id=Number.MAX_SAFE_INTEGER+1;},
+    f=>{f.jobs.jobs[0].runner_name='';},
+    f=>{f.jobs.jobs[0].runner_name='   ';},
+    f=>{f.jobs.jobs[0].runner_name=null;},
+    f=>{delete f.jobs.jobs[0].runner_name;},
+    f=>{f.jobs.jobs[0].steps=null;},
     f=>{f.jobs.jobs[0].steps[0].conclusion='skipped';},
     f=>{f.jobs.jobs[0].steps[0].number=7;},
     f=>{f.jobs.jobs[0].steps[1].name='checkout';},
