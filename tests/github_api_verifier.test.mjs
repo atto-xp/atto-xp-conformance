@@ -190,3 +190,67 @@ test('self-referential or oversized receipt graphs are rejected without API acce
   assert.equal((await verify(excessive)).classification,'INVALID');
   assert.equal(excessive.calls.length,0);
 });
+
+
+// The request function is intentionally hostile: while the verifier is
+// awaiting the first GitHub response, it changes both the supplied receipt
+// and the eventual job payload to a *different but internally consistent*
+// one-step claim. Without a pre-await snapshot this would falsely return
+// REVIEW_REQUIRED, despite verifying a different receipt than was submitted.
+test('mutating receipt and job steps during await cannot validate a different claim',async()=>{
+  const f=fixture();
+  const originalRequest=f.request;
+  let mutated=false;
+  f.request=async (url,options)=>{
+    if(url.endsWith('/actions/runs/101')) {
+      mutated=true;
+      f.receipt.execution.steps=['checkout'];
+      f.jobs.jobs[0].steps=[
+        {number:1,name:'checkout',status:'completed',conclusion:'success'}
+      ];
+    }
+    return originalRequest(url,options);
+  };
+  const assessment=await verify(f);
+  assert.equal(mutated,true);
+  assert.equal(assessment.classification,'INVALID');
+  assert.match(assessment.reason,/receipt|observation|contradict/i);
+  assert.deepEqual(f.receipt.execution.steps,['checkout']);
+  assert.equal(f.calls.length,3);
+});
+
+test('caller tampering with head, job identity, or claims during API awaits is rejected',async()=>{
+  const changes=[
+    f=>{f.receipt.source.head='d'.repeat(40);},
+    f=>{f.receipt.execution.jobId=303;},
+    f=>{f.receipt.claims.negativeTestsPassed=false;},
+    f=>{f.receipt.execution.attempt=2;}
+  ];
+  for(const change of changes) {
+    const f=fixture();
+    const originalRequest=f.request;
+    f.request=async (url,options)=>{
+      if(url.endsWith('/actions/runs/101')) change(f);
+      return originalRequest(url,options);
+    };
+    const assessment=await verify(f);
+    // The verified original snapshot remains well formed; later mutations
+    // cannot change the commit/job/step identity used for verification.
+    assert.equal(assessment.classification,'REVIEW_REQUIRED');
+    assert.equal(f.calls.length,3);
+  }
+});
+
+test('mutable mock API metadata cannot rewrite a previously verified run',async()=>{
+  const f=fixture();
+  const originalRequest=f.request;
+  f.request=async (url,options)=>{
+    // Mutation after the first response has returned must not contaminate
+    // final observed identity if the original run was already copied.
+    if(url.includes('/git/commits/')) f.run.head_sha='f'.repeat(40);
+    return originalRequest(url,options);
+  };
+  const assessment=await verify(f);
+  assert.equal(assessment.classification,'REVIEW_REQUIRED');
+  assert.equal(f.calls.length,3);
+});
