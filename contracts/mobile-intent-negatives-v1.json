@@ -1,0 +1,121 @@
+{
+  "schema": "attoxp-mobile-ui-intent-reference-v1",
+  "evidence": "HOST_REFERENCE_ONLY",
+  "mobile_platform": "atto-lang/atto-platform.mobile",
+  "fixture": {
+    "intent": {
+      "app": 1,
+      "scene": 2,
+      "owner": 3,
+      "generation": 4,
+      "expectedRevision": 5,
+      "encodedBytes": 128,
+      "operations": 2
+    },
+    "host": {
+      "app": 1,
+      "scene": 2,
+      "owner": 3,
+      "generation": 4,
+      "revision": 5,
+      "alive": true,
+      "foreground": true,
+      "onUIThread": true,
+      "osPermission": true,
+      "entitlement": true,
+      "actorGrant": true
+    }
+  },
+  "cases": [
+    {
+      "id": "valid-reference-preflight",
+      "intent": {},
+      "host": {},
+      "expected": "ADMISSIBLE"
+    },
+    {
+      "id": "off-main-thread",
+      "host": {
+        "onUIThread": false
+      },
+      "expected": "WRONG_THREAD"
+    },
+    {
+      "id": "foreign-actor",
+      "intent": {
+        "owner": 99
+      },
+      "expected": "STALE_OWNER"
+    },
+    {
+      "id": "stale-generation",
+      "intent": {
+        "generation": 9
+      },
+      "expected": "STALE_OWNER"
+    },
+    {
+      "id": "backgrounded",
+      "host": {
+        "foreground": false
+      },
+      "expected": "INACTIVE"
+    },
+    {
+      "id": "destroyed",
+      "host": {
+        "alive": false
+      },
+      "expected": "INACTIVE"
+    },
+    {
+      "id": "permission-revoked-after-queue",
+      "host": {
+        "osPermission": false
+      },
+      "expected": "PERMISSION_DENIED"
+    },
+    {
+      "id": "missing-signed-entitlement",
+      "host": {
+        "entitlement": false
+      },
+      "expected": "PERMISSION_DENIED"
+    },
+    {
+      "id": "actor-grant-revoked",
+      "host": {
+        "actorGrant": false
+      },
+      "expected": "PERMISSION_DENIED"
+    },
+    {
+      "id": "empty-batch",
+      "intent": {
+        "encodedBytes": 0
+      },
+      "expected": "QUOTA"
+    },
+    {
+      "id": "oversize-batch",
+      "intent": {
+        "encodedBytes": 65537
+      },
+      "expected": "QUOTA"
+    },
+    {
+      "id": "too-many-operations",
+      "intent": {
+        "operations": 257
+      },
+      "expected": "QUOTA"
+    },
+    {
+      "id": "replayed-revision",
+      "intent": {
+        "expectedRevision": 4
+      },
+      "expected": "STALE_REVISION"
+    }
+  ]
+}
