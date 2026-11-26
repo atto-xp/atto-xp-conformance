@@ -27,3 +27,19 @@ test('pointer-like and callable actor payloads cannot reach the value-only ingre
   assert.equal(assessMobileIntent({...baseline,owner:Number.MAX_SAFE_INTEGER+1},host),'INVALID');
   assert.equal(assessMobileIntent(Object.create(null),host),'INVALID');
 });
+
+test('host authorization and lifecycle flags require explicit boolean data',()=>{
+  const {intent,host}=contract.fixture;
+  const flags=['onUIThread','alive','foreground','osPermission','entitlement','actorGrant'];
+  for(const flag of flags){
+    for(const value of ['false',1,null,{},undefined]){
+      assert.equal(assessMobileIntent(intent,{...host,[flag]:value}),'INVALID',flag);
+    }
+    const missing={...host};
+    delete missing[flag];
+    assert.equal(assessMobileIntent(intent,missing),'INVALID',flag);
+    const accessor={...host};
+    Object.defineProperty(accessor,flag,{get(){throw new Error('getter evaluated');}});
+    assert.equal(assessMobileIntent(intent,accessor),'INVALID',flag);
+  }
+});
