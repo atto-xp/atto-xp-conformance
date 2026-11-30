@@ -55,3 +55,23 @@ test('build directory target executes and is idempotent', t => {
     assert.equal(existsSync(join(cwd, '.build')), true);
   }
 });
+
+test('existing parity file cannot suppress the phony target', t => {
+  const { cwd, make } = fixture(t);
+  copyFileSync(join(cwd, 'Makefile'), join(cwd, 'parity'));
+  const run = make('-n', 'parity', 'APP=counter');
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /guest\/counter\.ll/);
+  assert.match(run.stdout, /\.build\/parity_counter/);
+});
+
+test('existing build directory is reused by parity and sanitizer targets', t => {
+  const { make } = fixture(t);
+  assert.equal(make('.build').status, 0);
+  for (const args of [['parity', 'APP=navigation'], ['asan'], ['tsan']]) {
+    const run = make('-n', ...args);
+    assert.equal(run.status, 0, run.stderr);
+    assert.doesNotMatch(run.stdout, /mkdir -p \.build/);
+    assert.match(run.stdout, /clang /);
+  }
+});
