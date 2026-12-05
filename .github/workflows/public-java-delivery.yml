@@ -1,0 +1,55 @@
+name: Public Atto canonical JVM delivery replay
+on:
+  pull_request:
+    paths: ['.github/workflows/public-java-delivery.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  java:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SOURCE_COMMIT: 598338eff557d46fdbe7e76282523fba564ce427
+      SOURCE_TREE: b52b7ade6d7bdbf837bf805abdd4942583885964
+    steps:
+      - name: Fetch exact public source, no credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          export GIT_TERMINAL_PROMPT=0
+          dir="$RUNNER_TEMP/public-compiler"
+          git init "$dir"
+          git -C "$dir" -c credential.helper= fetch --no-tags --depth=1 https://github.com/atto-lang/atto-source.java.git "$SOURCE_COMMIT"
+          git -C "$dir" checkout --detach FETCH_HEAD
+          cd "$dir"
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
+          test "$(git hash-object --no-filters contracts/attoxp-delivery-v1/admission.atto)" = bc8464391d7019722a81f5de32646a8b40d7e7b9
+          git log -1 --format='SOURCE_HEAD_TREE %H %T'
+          git diff --exit-code HEAD
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Execute linked JVM guest and five weakened guard guests
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/public-compiler"
+          mvn -B -ntp -Dores.runtime.carriers=native -Dtest=AttoXPDeliveryGuestTest -DfailIfNoTests=true test
+          report=target/surefire-reports/TEST-dev.oreslang.AttoXPDeliveryGuestTest.xml
+          test -s "$report"
+          grep -F 'name="exactScalarDeliveryAndMutants"' "$report"
+          grep -F 'tests="1"' "$report"
+          grep -F 'skipped="0"' "$report"
+          grep -F 'failures="0"' "$report"
+          grep -F 'errors="0"' "$report"
+          echo 'ATTOXP_DELIVERY_JVM_PASS cases=42 mutants=5'
+      - name: Recheck immutable source identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/public-compiler"
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
+          git diff --exit-code HEAD
