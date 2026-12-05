@@ -1,0 +1,78 @@
+name: AttoXP vendored source closure and mutation checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  closed-vendor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # pinned v4.2.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Record and verify exact source SHA, Git tree, run attempt
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          printf 'head=%s\ntree=%s\nrun_id=%s\nattempt=%s\n' \
+            "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+          python3 --version
+      - name: Validate actual vendored source closure and hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 ci/verify_closed_vendor.py vendor/attoxp | tee .closed-vendor.log
+          grep -Fx 'ATTOXP_VENDOR_CLOSURE_HOST_ONLY=PASS files=19 repos=4' .closed-vendor.log
+          (cd vendor/attoxp && sha256sum -c SHA256SUMS)
+      - name: Run hostile vendor closure policy tests on real snapshot copies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tests/test_closed_vendor_policy.py 2>&1 | tee .closed-vendor-tests.log
+          grep -Fx 'ATTOXP_CLOSED_VENDOR_SOURCE_POLICY_TESTS=PASS' .closed-vendor-tests.log
+      - name: Mutate source guard and demonstrate unlisted C file would bypass it
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .build/mutated
+          cp ci/verify_closed_vendor.py .build/mutated/check.py
+          python3 - <<'PY'
+          from pathlib import Path
+          f=Path(".build/mutated/check.py")
+          source=f.read_text()
+          guard="if actual != listed:"
+          assert source.count(guard)==1, "source mutation anchor missing"
+          f.write_text(source.replace(guard, "if False:"))
+          PY
+          cp -a vendor/attoxp .build/mutated/vendor
+          printf '%s\n' 'int injected(void){return 1;}' \
+            > .build/mutated/vendor/atto-xp-abi/native/unreviewed-extra.c
+          if python3 ci/verify_closed_vendor.py .build/mutated/vendor \
+              > .build/mutated/genuine-denial.log 2>&1; then
+            echo 'Real production policy incorrectly admitted unlisted C source'
+            exit 1
+          fi
+          grep -F 'unlisted or missing vendored source' \
+            .build/mutated/genuine-denial.log
+          python3 .build/mutated/check.py .build/mutated/vendor \
+            | tee .build/mutated/mutant-output.log
+          grep -Fx 'ATTOXP_VENDOR_CLOSURE_HOST_ONLY=PASS files=19 repos=4' \
+            .build/mutated/mutant-output.log
+          echo 'ATTOXP_VENDOR_UNLISTED_SOURCE_MUTANT=CAUGHT'
+      - name: Recheck pristine source; no automatic upstream provenance promotion
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          git diff --quiet --exit-code
+          git diff --cached --quiet --exit-code
+          echo 'VENDOR_UPSTREAM_PROVENANCE=NOT_VERIFIED'
+          echo 'COMPILER_GENERATED_ATTO_GUEST=NOT_EXECUTED'

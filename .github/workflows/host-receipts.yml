@@ -16,5 +16,24 @@ jobs:
         env:
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - name: Prove evidence-stage and independent-review non-promotion properties
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y z3
+          version="$(z3 -version)"
+          test "$version" = 'Z3 version 4.8.12 - 64 bit' || {
+            echo "Unexpected solver version $version" >&2
+            exit 78
+          }
+          sha256sum "$(command -v z3)"
+          actual="$(z3 -smt2 formal/evidence_stage_nonpromotion.smt2)"
+          expected="$(printf 'unsat\nunsat\nunsat\nunsat\nunsat\nunsat\nsat\nsat')"
+          if [ "$actual" != "$expected" ]; then
+            printf 'SMT proof or mutation witness mismatch:\n%s\n' "$actual" >&2
+            exit 1
+          fi
+          echo 'SMT_REFERENCE=PASS; RECEIPT_AUTHENTICATION=NOT_EXECUTED; ATTO_GUEST=NOT_EXECUTED'
       - name: Run non-promoting receipt model negatives
         run: node --test tests/*.test.mjs
