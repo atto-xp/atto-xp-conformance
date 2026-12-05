@@ -3,7 +3,7 @@
 import test from 'node:test';
 function checkCallbackOrigins() {
   // Serialized finite transition abstraction, not a C memory-model proof.
-  const start={life:0,epoch:1,phase:[0,0],queue:0,accepted:0,settled:0,delivered:0,dropped:0};
+  const start={life:0,epoch:1,phase:[0,0],queue:0,accepted:0,settled:0,delivered:0,dropped:0,droppedAfterReuse:0};
   // life: 0 open; 1 closed; 2 detached; 3 destroyed; 4 successor open
   // phase: 0 unused; 1 reserved; 2 post invoked; 3 returned
   const actions=['reserve0','reserve1','post0','post1','return0','return1','deliver0','deliver1','close','detach','destroy','reuse'];
@@ -34,7 +34,7 @@ function checkCallbackOrigins() {
       if(!(s.queue&bit))return null;
       n.queue&=~bit;
       if((s.life===0||s.life===4)&&(s.epoch===1||mutant==='no-origin'))n.delivered++;
-      else n.dropped++;
+      else {n.dropped++; if(s.life===4)n.droppedAfterReuse++;}
       return n;
     }
     return null;
@@ -44,7 +44,7 @@ function checkCallbackOrigins() {
     let edges=0,witness=false;
     for(let j=0;j<q.length;j++){
       const {s,t}=q[j];
-      if(s.life===4&&s.dropped>=1&&s.accepted===2&&s.settled===2&&s.delivered>=1)witness=true;
+      if(s.life===4&&s.droppedAfterReuse>=1&&s.accepted===2&&s.settled===2&&s.delivered>=1)witness=true;
       for(const a of actions){
         const n=step(s,a,mutant);if(!n)continue;edges++;
         let error=null;
