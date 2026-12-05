@@ -139,3 +139,16 @@ test('1024 deterministic grant/revoke/close traces never resurrect a terminated 
     }
   }
 });
+
+test('principal and event proxies are rejected before reflective access',()=>{
+  const m=new ActorTerminationReference();
+  let invoked=0;
+  const reject=()=>{invoked++;throw Error('unexpected proxy access');};
+  const p=new Proxy(actor(),{get:reject,getPrototypeOf:reject,ownKeys:reject,getOwnPropertyDescriptor:reject});
+  assert.equal(m.grant(p),'INVALID');
+  assert.equal(m.terminate(p),'INVALID');
+  const e=new Proxy(event(),{get:reject,getPrototypeOf:reject,ownKeys:reject});
+  assert.equal(m.admitQueuedEvent(scene(),e),'INVALID');
+  assert.equal(invoked,0);
+  assert.deepEqual(m.snapshot(),{sealed:false,terminatedActors:0,closedScenes:0});
+});
