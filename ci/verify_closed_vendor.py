@@ -24,8 +24,9 @@ def fail(reason):
 def lines(path, maximum=128 * 1024):
     if path.is_symlink() or not path.is_file():
         fail("vendor metadata missing or symlinked")
-    raw = path.read_bytes()
-    if not raw or len(raw) > maximum or not raw.endswith(b"\n"):
+    with path.open("rb") as stream:
+        raw = stream.read(maximum + 1)
+    if not raw or len(raw) > maximum or not raw.endswith(b"\n") or b"\r" in raw:
         fail("invalid vendor metadata length/line ending")
     try:
         return raw.decode("ascii").splitlines()

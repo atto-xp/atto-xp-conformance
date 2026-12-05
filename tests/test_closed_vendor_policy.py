@@ -80,6 +80,14 @@ class VendorClosureTests(unittest.TestCase):
         link.symlink_to("attoxp_wire.c")
         self.assertDenied("symlink")
 
+    def test_metadata_byte_limit_and_noncanonical_line_endings(self):
+        lock = self.copy / "vendor.lock"
+        original = lock.read_bytes()
+        lock.write_bytes(original.replace(b"\n", b"\r\n"))
+        self.assertDenied("invalid vendor metadata")
+        lock.write_bytes(b"x" * (128 * 1024 + 1) + b"\n")
+        self.assertDenied("invalid vendor metadata")
+
     def test_unexpected_metadata_denied(self):
         (self.copy / "README.txt").write_text("unreviewed\n")
         self.assertDenied("unlisted or missing")

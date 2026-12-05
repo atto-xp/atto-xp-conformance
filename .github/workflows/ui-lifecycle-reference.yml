@@ -1,0 +1,81 @@
+name: AttoXP native two-press close trace and evidence nonpromotion
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  lifecycle-reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # pinned v4.2.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify exact head and vendored sources
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          printf 'HEAD=%s\nTREE=%s\nRUN=%s\nATTEMPT=%s\n' \
+            "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+          (cd vendor/attoxp && sha256sum -c SHA256SUMS)
+      - name: Execute vendored production native lifecycle with sanitizers
+        shell: bash
+        run: |
+          set -euo pipefail
+          v=vendor/attoxp
+          mkdir -p .build
+          clang -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -UNDEBUG \
+            -fsanitize=address,undefined -fno-omit-frame-pointer -pthread \
+            -Itests -I"$v/atto-xp-abi/include" -I"$v/atto-xp-runtime/include" \
+            "$v/atto-xp-abi/native/attoxp_wire.c" \
+            "$v/atto-xp-runtime/native/attoxp_handle_table.c" \
+            "$v/atto-xp-runtime/native/attoxp_app.c" \
+            tests/native/ui_lifecycle_trace.c -o .build/ui_lifecycle_trace
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \
+          UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
+            .build/ui_lifecycle_trace | tee .build/ui-lifecycle-trace.log
+          grep -Fx 'OFFICIAL_ATTO_COMPILER=NOT_EXECUTED' .build/ui-lifecycle-trace.log
+          node --test tests/standalone/ui_lifecycle_trace.test.mjs
+          echo 'HOST_NATIVE_LIFECYCLE_REPLAY=PASS'
+      - name: Kill actual vendored C mutation re-admitting clicks after close
+        shell: bash
+        run: |
+          set -euo pipefail
+          ulimit -c 0
+          v=vendor/attoxp
+          work="$(mktemp -d)"
+          trap 'rm -rf -- "$work"' EXIT
+          mkdir -p "$work/native"
+          ln -s "$PWD/$v/atto-xp-runtime/include" "$work/include"
+          cp "$v/atto-xp-runtime/native/attoxp_app.c" "$work/native/attoxp_app.c"
+          sed -i 's/if (a->closed) {/if (0) {/' "$work/native/attoxp_app.c"
+          grep -F 'if (0) {' "$work/native/attoxp_app.c"
+          clang -std=c11 -O0 -g -Wall -Wextra -Werror -pedantic -UNDEBUG \
+            -pthread -Itests -I"$v/atto-xp-abi/include" -I"$v/atto-xp-runtime/include" \
+            "$v/atto-xp-abi/native/attoxp_wire.c" \
+            "$v/atto-xp-runtime/native/attoxp_handle_table.c" \
+            "$work/native/attoxp_app.c" tests/native/ui_lifecycle_trace.c \
+            -o "$work/lifecycle_mutant"
+          status=0
+          "$work/lifecycle_mutant" >"$work/mutant.log" 2>&1 || status=$?
+          if test "$status" -eq 0; then
+            echo 'POST_CLOSE_PRESS_C_SOURCE_MUTANT_SURVIVED' >&2
+            exit 1
+          fi
+          grep -F 'Assertion' "$work/mutant.log"
+          echo 'ATTOXP_POST_CLOSE_PRESS_C_MUTANT_KILLED=PASS'
+          echo 'COMPILER_PRODUCED_ATTO_UI=NOT_EXECUTED'
+      - name: Reverify clean tracked source
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          git diff --quiet --exit-code
+          git diff --cached --quiet --exit-code
