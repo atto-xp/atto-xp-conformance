@@ -1,0 +1,46 @@
+{
+  "schema": "atto-xp.guest-abi.exports/1",
+  "returnType": "i64",
+  "functions": [
+    {
+      "name": "axp_guest_abi_major",
+      "arity": 0
+    },
+    {
+      "name": "axp_guest_abi_minor",
+      "arity": 0
+    },
+    {
+      "name": "axp_guest_init",
+      "arity": 0
+    },
+    {
+      "name": "axp_guest_update",
+      "arity": 2
+    },
+    {
+      "name": "axp_guest_node_count",
+      "arity": 1
+    },
+    {
+      "name": "axp_guest_node_kind",
+      "arity": 2
+    },
+    {
+      "name": "axp_guest_node_parent",
+      "arity": 2
+    },
+    {
+      "name": "axp_guest_node_action",
+      "arity": 2
+    },
+    {
+      "name": "axp_guest_node_text_len",
+      "arity": 2
+    },
+    {
+      "name": "axp_guest_node_text_byte",
+      "arity": 3
+    }
+  ]
+}
