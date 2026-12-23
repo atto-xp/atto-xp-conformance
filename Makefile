@@ -8,7 +8,6 @@ RUNTIME := $(V)/atto-xp-abi/native/attoxp_wire.c $(V)/atto-xp-runtime/native/att
 GLUE := $(V)/atto-xp-abi/native/attoxp_guest_glue.c
 SAN_ASAN := -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
 SAN_TSAN := -O1 -g -fsanitize=thread
-APP ?= counter
 PARITY_APP := $(strip $(APP))
 .PHONY: test parity e2e asan tsan clean
 .build:
