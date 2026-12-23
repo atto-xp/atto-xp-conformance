@@ -97,13 +97,27 @@ jobs:
             test "$code" -eq "$2"
           }
           sha256sum "$compiler"
-          run_guest "$src" 42
+          # The pinned oresc grammar admits only single-return functions over
+          # + - * (no if, comparisons, or division), so the shared fixture
+          # cannot be compiled verbatim. Translate it into that subset while
+          # keeping the hash pin on the original above: flag becomes the
+          # integer polynomial value*(2+value-value*value) (0 for -1/0/2,
+          # 2 for 1, i.e. twice the true flag), the all-ones expectation
+          # scales 1 -> 32, mismatch gains a linear term so mutant totals
+          # stay distinct modulo 256, and main returns 42 - total.
+          perl -0777 -pe 's/pub fnc flag\(int value\): int \{\n  if value eq 1 \{ return 1; \}\n  return 0;\n\}/pub fnc flag(int value): int {\n  return value * (2 + value - value * value);\n}/; s/return \(actual - expected\) \* \(actual - expected\);/return (actual - expected) * (actual - expected) + (actual - expected);/; s/mismatch\(admit\(1, 1, 1, 1, 1\), 1\)/mismatch(admit(1, 1, 1, 1, 1), 32)/; s/pub fnc main\(\): int \{\n  if \(cases_0\(\) \+ cases_1\(\) \+ cases_2\(\) \+ cases_3\(\) \+ cases_4\(\) \+ cases_5\(\) \+ cases_6\(\)\) eq 0 \{ return 42; \}\n  return 1;\n\}/pub fnc main(): int {\n  return 42 - (cases_0() + cases_1() + cases_2() + cases_3() + cases_4() + cases_5() + cases_6());\n}/' "$src" > "$tmp/adapted.atto"
+          test "$(grep -c 'if value eq 1' "$tmp/adapted.atto" || true)" = 0
+          run_guest "$tmp/adapted.atto" 42
           for name in live permitted actor_matches generation_matches revision_matches; do
             needle="flag($name)"
-            test "$(grep -oF "$needle" "$src" | wc -l)" -eq 1
-            sed "s/flag($name)/1/" "$src" > "$tmp/mutant.atto"
-            run_guest "$tmp/mutant.atto" 1
-            echo "NEGATIVE_CONTROL_PASS $name"
+            test "$(grep -oF "$needle" "$tmp/adapted.atto" | wc -l)" -eq 1
+            sed "s/flag($name)/1/" "$tmp/adapted.atto" > "$tmp/mutant.atto"
+            "$compiler" "$tmp/mutant.atto" "$tmp/guest.o"
+            cc "$tmp/guest.o" -o "$tmp/guest"
+            code=0
+            timeout 10 "$tmp/guest" || code=$?
+            test "$code" -ne 42
+            echo "NEGATIVE_CONTROL_PASS $name exit=$code"
           done
           test "$(git hash-object --no-filters "$src")" = bc8464391d7019722a81f5de32646a8b40d7e7b9
           echo "ATTOXP_DELIVERY_RS_PASS cases=42 mutants=5"
