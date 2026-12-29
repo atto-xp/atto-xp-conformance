@@ -15,8 +15,10 @@
 //!    runner line (the standalone lane is workflow-only: its test executes
 //!    a sanitizer-built binary that `make test` never builds), or its file
 //!    name appears verbatim in a tracked Makefile or workflow runner line.
-//! 4. Python freeze: every tracked `*.py` is in the two-entry migration
-//!    debt allowlist; new Python fails closed (org runs Rust-first).
+//! 4. Python freeze: no tracked `*.py` at all. The former migration-debt
+//!    files (`ci/verify_closed_vendor.py`,
+//!    `tests/test_closed_vendor_policy.py`) were ported to Rust and
+//!    deleted; any Python fails closed (org runs Rust-first).
 //!
 //! rustc --edition=2021 -D warnings --test tools/conformance_suite_guard.rs -o t && ./t
 //! rustc --edition=2021 -D warnings tools/conformance_suite_guard.rs -o guard && ./guard --all
@@ -24,14 +26,6 @@ use std::env;
 use std::fs;
 use std::path::Path;
 use std::process::{Command, ExitCode};
-
-/// The two tracked Python files that predate the Rust-first rule. They are
-/// migration debt (port with golden parity, then delete), never a pattern to
-/// extend. A third `.py` file fails closed until a human extends this list.
-const PYTHON_MIGRATION_DEBT: [&str; 2] = [
-    "ci/verify_closed_vendor.py",
-    "tests/test_closed_vendor_policy.py",
-];
 
 /// The Makefile glob the reachability rule relies on. If this line ever
 /// disappears from the Makefile, the rule's premise breaks and the sweep
@@ -128,15 +122,16 @@ fn check_reachability(path: &str, makefile_text: &str, workflow_texts: &[String]
     )]
 }
 
-/// Invariant 4: no new Python beyond the frozen migration-debt allowlist.
-fn check_python_freeze(py_paths: &[String]) -> Vec<String> {
+/// Invariant 4: zero Python. The migration-debt allowlist is empty: the
+/// former Python files were ported to Rust with golden parity and deleted,
+/// so any tracked `*.py` is a regression, not debt.
+fn check_no_python(py_paths: &[String]) -> Vec<String> {
     py_paths
         .iter()
-        .filter(|path| !PYTHON_MIGRATION_DEBT.contains(&path.as_str()))
         .map(|path| {
             format!(
-                "{path}: new Python file; the org runs Rust-first (SHARED.md migration rules) \
-                 — port to Rust or extend the guard's debt allowlist deliberately"
+                "{path}: Python file; the org runs Rust-first and this repo carries zero \
+                 Python — port to Rust before adding it"
             )
         })
         .collect()
@@ -247,7 +242,7 @@ fn run_all() -> ExitCode {
         problems.extend(check_runner_reference(path, &text));
         problems.extend(check_reachability(path, &makefile, &workflow_texts));
     }
-    problems.extend(check_python_freeze(&py_paths));
+    problems.extend(check_no_python(&py_paths));
 
     if !problems.is_empty() {
         for problem in &problems {
@@ -262,10 +257,9 @@ fn run_all() -> ExitCode {
         ExitCode::FAILURE
     } else {
         println!(
-            "ATTOXP_CONFORMANCE_SUITE_PASS lib={} tests={} python_debt={} class=textual-layout-only",
+            "ATTOXP_CONFORMANCE_SUITE_PASS lib={} tests={} python=0 class=textual-layout-only",
             lib_paths.len(),
-            test_paths.len(),
-            py_paths.len()
+            test_paths.len()
         );
         ExitCode::SUCCESS
     }
@@ -289,7 +283,7 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::{check_pairing, check_python_freeze, check_reachability, check_runner_reference};
+    use super::{check_no_python, check_pairing, check_reachability, check_runner_reference};
 
     fn s(items: &[&str]) -> Vec<String> {
         items.iter().map(|i| (*i).to_owned()).collect()
@@ -382,23 +376,23 @@ mod tests {
     }
 
     #[test]
-    fn python_freeze_admits_debt_allowlist() {
-        let problems = check_python_freeze(&s(&[
+    fn python_freeze_rejects_former_debt_files() {
+        let problems = check_no_python(&s(&[
             "ci/verify_closed_vendor.py",
             "tests/test_closed_vendor_policy.py",
         ]));
-        assert!(problems.is_empty(), "{problems:?}");
+        assert_eq!(problems.len(), 2, "{problems:?}");
     }
 
     #[test]
     fn python_freeze_rejects_new_python() {
-        let problems = check_python_freeze(&s(&["ci/verify_closed_vendor.py", "tools/new_helper.py"]));
+        let problems = check_no_python(&s(&["tools/new_helper.py"]));
         assert_eq!(problems.len(), 1);
         assert!(problems[0].contains("tools/new_helper.py"), "{problems:?}");
     }
 
     #[test]
     fn python_freeze_admits_empty_set() {
-        assert!(check_python_freeze(&[]).is_empty());
+        assert!(check_no_python(&[]).is_empty());
     }
 }

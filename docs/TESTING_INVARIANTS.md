@@ -31,15 +31,17 @@ Four invariants, per tracked file:
   anything deeper must have its file name appear verbatim in a Makefile or
   workflow runner line. If the Makefile loses that glob line, the guard
   fails closed instead of silently mis-admitting files.
-- **Python freeze.** Exactly two `.py` files are admitted:
-  `ci/verify_closed_vendor.py` and `tests/test_closed_vendor_policy.py`.
-  They are migration debt under the org's Rust-first rule, frozen at two,
-  never a pattern to extend; a third Python file fails the sweep.
+- **Python freeze.** Zero `.py` files are admitted. The former migration
+  debt (`ci/verify_closed_vendor.py` and
+  `tests/test_closed_vendor_policy.py`) was ported to Rust
+  (`ci/verify_closed_vendor.rs`, with a `rustc --test` harness) and
+  deleted; any Python file fails the sweep.
 
 Runner map at this head: `make test` executes `tests/*.test.mjs` and
 `tests/native/*.test.mjs`; `ui-lifecycle-reference.yml` executes the
-standalone trace test; `closed-vendor-integrity.yml` executes the Python
-vendor checks. The guard does not re-run any of them.
+standalone trace test; `closed-vendor-integrity.yml` executes the Rust
+vendor checks (`ci/verify_closed_vendor.rs`). The guard does not re-run
+any of them.
 
 **Evidence ceiling:** TEXTUAL_LAYOUT_ONLY. The guard reads file bytes and
 Git's tracked-file list; it runs no test, imports no module, and proves
