@@ -10,7 +10,12 @@ Four invariants, per tracked file:
 - **Pairing.** Every `lib/<name>.mjs` has a paired test file:
   `tests/<name>.test.mjs`, or `tests/standalone/<name>.test.mjs` when the
   test belongs to a dedicated workflow lane (currently
-  `lib/ui_lifecycle_trace.mjs`).
+  `lib/ui_lifecycle_trace.mjs`). The standalone split is deliberate and
+  kept: the test executes `.build/ui_lifecycle_trace`, a sanitizer-built
+  binary from vendored sources that only `ui-lifecycle-reference.yml`
+  builds (with exact-head and `SHA256SUMS` verification). `make test`
+  never builds it, so folding the test into the `tests/*.test.mjs` glob
+  would break `make test`.
 - **Runner reference.** Every `*.test.mjs` either imports `node:test`
   directly, or is a self-verifying wrapper that imports a relative `.mjs`
   module — the `mobile_delivery_quiescence.test.mjs` pattern, where the
@@ -18,11 +23,14 @@ Four invariants, per tracked file:
   *is* the gate.
 - **Reachability.** Every `*.test.mjs` sits directly under `tests/` or
   `tests/native/`, which the Makefile covers with
-  `node --test tests/*.test.mjs tests/native/*.test.mjs`; anything deeper
-  must have its file name appear verbatim in a Makefile or workflow runner
-  line (currently `tests/standalone/ui_lifecycle_trace.test.mjs`, run by
-  `ui-lifecycle-reference.yml`). If the Makefile loses that glob line, the
-  guard fails closed instead of silently mis-admitting files.
+  `node --test tests/*.test.mjs tests/native/*.test.mjs`; files under
+  `tests/standalone/` are a workflow-only lane and must have their file
+  name appear verbatim in a tracked workflow runner line (currently
+  `tests/standalone/ui_lifecycle_trace.test.mjs`, run by
+  `ui-lifecycle-reference.yml`) — a Makefile mention does not admit them;
+  anything deeper must have its file name appear verbatim in a Makefile or
+  workflow runner line. If the Makefile loses that glob line, the guard
+  fails closed instead of silently mis-admitting files.
 - **Python freeze.** Exactly two `.py` files are admitted:
   `ci/verify_closed_vendor.py` and `tests/test_closed_vendor_policy.py`.
   They are migration debt under the org's Rust-first rule, frozen at two,
