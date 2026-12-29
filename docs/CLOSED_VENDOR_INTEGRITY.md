@@ -5,7 +5,7 @@ did not reject an additional native C/LLVM/JS file omitted from the manifest.
 An unlisted source could be accidentally compiled, included in a package, or
 used as an unauthorized replacement without invalidating listed checksums.
 
-ci/verify_closed_vendor.py now requires:
+ci/verify_closed_vendor.rs now requires:
 - vendor.lock has unique, canonical source repository/commit pins;
 - vendor.txt has canonical, nontraversing and unique source paths;
 - SHA256SUMS has exactly the same paths in the same order;
