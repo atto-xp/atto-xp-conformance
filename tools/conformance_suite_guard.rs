@@ -10,7 +10,10 @@
 //!    `.mjs` module (the `mobile_delivery_quiescence.test.mjs` pattern,
 //!    where module evaluation failing the invariant is the gate).
 //! 3. Reachability: every `*.test.mjs` sits directly under `tests/` or
-//!    `tests/native/` (the Makefile's `node --test` globs) or its file
+//!    `tests/native/` (the Makefile's `node --test` globs), sits under
+//!    `tests/standalone/` and is named verbatim in a tracked workflow
+//!    runner line (the standalone lane is workflow-only: its test executes
+//!    a sanitizer-built binary that `make test` never builds), or its file
 //!    name appears verbatim in a tracked Makefile or workflow runner line.
 //! 4. Python freeze: every tracked `*.py` is in the two-entry migration
 //!    debt allowlist; new Python fails closed (org runs Rust-first).
@@ -88,9 +91,13 @@ fn check_runner_reference(path: &str, text: &str) -> Vec<String> {
 }
 
 /// Invariant 3: every test file is reachable from a runner. Files directly
-/// under `tests/` or `tests/native/` are covered by the Makefile globs;
-/// anything deeper must be named in a Makefile or workflow line.
-fn check_reachability(path: &str, runner_texts: &[String]) -> Vec<String> {
+/// under `tests/` or `tests/native/` are covered by the Makefile globs.
+/// Files under `tests/standalone/` are a workflow-only lane: they execute
+/// a binary built by their workflow (sanitizers, vendored sources), which
+/// `make test` never builds, so they must be named in a tracked workflow
+/// runner line — a Makefile mention does not admit them. Anything deeper
+/// must be named in a Makefile or workflow line.
+fn check_reachability(path: &str, makefile_text: &str, workflow_texts: &[String]) -> Vec<String> {
     let candidate = Path::new(path);
     let parent = candidate.parent().and_then(|p| p.to_str()).unwrap_or("");
     if parent == "tests" || parent == "tests/native" {
@@ -100,7 +107,19 @@ fn check_reachability(path: &str, runner_texts: &[String]) -> Vec<String> {
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or(path);
-    if runner_texts.iter().any(|text| text.contains(basename)) {
+    if parent == "tests/standalone" {
+        if workflow_texts.iter().any(|text| text.contains(basename)) {
+            return Vec::new();
+        }
+        return vec![format!(
+            "{path}: standalone-lane test must be named verbatim in a tracked workflow \
+             runner line (the standalone lane is workflow-only; `make test` never builds \
+             its binary)"
+        )];
+    }
+    if makefile_text.contains(basename)
+        || workflow_texts.iter().any(|text| text.contains(basename))
+    {
         return Vec::new();
     }
     vec![format!(
@@ -205,10 +224,10 @@ fn run_all() -> ExitCode {
         );
         return ExitCode::FAILURE;
     }
-    let mut runner_texts = vec![makefile];
+    let mut workflow_texts = Vec::new();
     for path in &workflow_paths {
         match read(path) {
-            Ok(text) => runner_texts.push(text),
+            Ok(text) => workflow_texts.push(text),
             Err(e) => {
                 eprintln!("conformance_suite_guard: {e}");
                 return ExitCode::FAILURE;
@@ -226,7 +245,7 @@ fn run_all() -> ExitCode {
             }
         };
         problems.extend(check_runner_reference(path, &text));
-        problems.extend(check_reachability(path, &runner_texts));
+        problems.extend(check_reachability(path, &makefile, &workflow_texts));
     }
     problems.extend(check_python_freeze(&py_paths));
 
@@ -324,21 +343,40 @@ mod tests {
 
     #[test]
     fn reachability_admits_makefile_glob_directories() {
-        let runner = s(&["make test: node --test tests/*.test.mjs tests/native/*.test.mjs"]);
-        assert!(check_reachability("tests/a.test.mjs", &runner).is_empty());
-        assert!(check_reachability("tests/native/b.test.mjs", &runner).is_empty());
+        let makefile = "make test: node --test tests/*.test.mjs tests/native/*.test.mjs";
+        assert!(check_reachability("tests/a.test.mjs", makefile, &[]).is_empty());
+        assert!(check_reachability("tests/native/b.test.mjs", makefile, &[]).is_empty());
     }
 
     #[test]
-    fn reachability_admits_deep_file_named_in_a_workflow() {
-        let runner = s(&["node --test tests/standalone/ui_lifecycle_trace.test.mjs"]);
-        assert!(check_reachability("tests/standalone/ui_lifecycle_trace.test.mjs", &runner).is_empty());
+    fn reachability_admits_standalone_file_named_in_a_workflow() {
+        let workflow = s(&["node --test tests/standalone/ui_lifecycle_trace.test.mjs"]);
+        assert!(check_reachability(
+            "tests/standalone/ui_lifecycle_trace.test.mjs",
+            "make test: node --test tests/*.test.mjs",
+            &workflow
+        )
+        .is_empty());
+    }
+
+    #[test]
+    fn reachability_rejects_standalone_file_named_only_in_makefile() {
+        let problems = check_reachability(
+            "tests/standalone/ui_lifecycle_trace.test.mjs",
+            "node --test tests/standalone/ui_lifecycle_trace.test.mjs",
+            &[],
+        );
+        assert_eq!(problems.len(), 1);
+        assert!(problems[0].contains("workflow-only"), "{problems:?}");
     }
 
     #[test]
     fn reachability_rejects_unnamed_deep_file() {
-        let runner = s(&["make test: node --test tests/*.test.mjs"]);
-        let problems = check_reachability("tests/fixtures/deep/d.test.mjs", &runner);
+        let problems = check_reachability(
+            "tests/fixtures/deep/d.test.mjs",
+            "make test: node --test tests/*.test.mjs",
+            &[],
+        );
         assert_eq!(problems.len(), 1);
         assert!(problems[0].contains("d.test.mjs"), "{problems:?}");
     }
