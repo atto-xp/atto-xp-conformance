@@ -9,6 +9,7 @@ define module receipt_invariants as
     return may_review(5,true,true,true) &&
       !may_review(0,true,true,true) &&
       !may_review(5,false,true,true) &&
-      !may_review(5,true,true,false);
+      !may_review(5,true,true,false) &&
+      !may_review(5,true,false,true);
   }
 end

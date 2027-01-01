@@ -35,6 +35,14 @@ define module negative_oracles as
       invalid_batch(65537,1,true) &&
       !invalid_batch(8,1,true) &&
       unverified_run(0,true,true,true) &&
-      !unverified_run(1,true,true,true);
+      !unverified_run(1,true,true,true) &&
+      stale_generation(0,0,true) &&
+      cross_scene(0,0) &&
+      invalid_batch(0,1,true) &&
+      invalid_batch(8,0,true) &&
+      invalid_batch(8,257,true) &&
+      unverified_run(1,false,true,true) &&
+      unverified_run(1,true,false,true) &&
+      unverified_run(1,true,true,false);
   }
 end
